@@ -1,0 +1,295 @@
+================================================================================
+          INSTRUCTIUNI - WAD Lab 7 (GitHub Actions CI/CD Pipeline)
+================================================================================
+
+Ce face acest proiect:
+- Configureaza un pipeline CI (Continuous Integration) cu GitHub Actions
+- Ruleaza automat testele backend pe fiecare push/pull request
+- Foloseste GitHub Secrets pentru variabile de mediu in teste
+- Genereaza raport de code coverage cu JaCoCo
+- Pipeline-ul se activeaza DOAR pe branch-ul "test"
+
+
+================================================================================
+                    CERINTE (ce trebuie instalat)
+================================================================================
+
+Trebuie DOAR 2 lucruri instalate. Atat.
+
+1. Java JDK 17+ (sau 21, sau 25)
+   - Descarca: https://adoptium.net/
+   - La instalare, bifeaza "Set JAVA_HOME" si "Add to PATH"
+
+2. Git
+   - Mac:     Vine preinstalat (verifica cu: git --version)
+   - Windows: https://git-scm.com/download/win
+
+NU trebuie IntelliJ (doar daca vrei sa vezi codul).
+NU trebuie Gradle (e inclus in proiect, vine cu el).
+NU trebuie Docker (nu avem baza de date in acest lab).
+
+
+================================================================================
+                CUM REZOLVI LABORATORUL (PAS CU PAS)
+================================================================================
+
+
+---------- PASUL 1: Creeaza repository pe GitHub ----------
+
+1. Mergi pe https://github.com/new
+2. Pune un nume (ex: "lab7-wad")
+3. Lasa-l PUBLIC
+4. NU bifa "Add a README file" (avem deja unul)
+5. Click "Create repository"
+
+
+---------- PASUL 2: Push-uieste codul pe GitHub ----------
+
+Deschide Terminal si mergi in folderul proiectului:
+
+Mac:
+  cd /cale/catre/Lab7
+
+Windows:
+  cd C:\cale\catre\Lab7
+
+Apoi ruleaza aceste comenzi (inlocuieste USERNAME cu username-ul tau GitHub):
+
+  git init
+  git add .
+  git commit -m "Initial commit - Lab 7"
+  git branch -M main
+  git remote add origin https://github.com/USERNAME/lab7-wad.git
+  git push -u origin main
+
+
+---------- PASUL 3: Configureaza GitHub Secret ----------
+
+FOARTE IMPORTANT! Fara acest pas, testul environment() va pica.
+
+1. Mergi pe pagina repository-ului tau pe GitHub
+2. Click pe "Settings" (tab-ul din dreapta sus)
+3. In meniul din stanga, click pe "Secrets and variables" → "Actions"
+4. Click pe butonul verde "New repository secret"
+5. Completeaza:
+   - Name:  MY_SECRET_KEY
+   - Value: ABC
+6. Click "Add secret"
+
+NOTA: Value-ul trebuie sa fie EXACT "ABC" (fara ghilimele, fara spatii).
+
+
+---------- PASUL 4: Creeaza branch-ul "test" ----------
+
+Metoda 1 - Din GitHub (recomandat):
+  1. Pe pagina repository-ului, click pe "1 Branch" (sau pe dropdown-ul "main")
+  2. Click "New branch"
+  3. Scrie "test" ca nume
+  4. Click "Create new branch"
+
+Metoda 2 - Din Terminal:
+  git checkout -b test
+  git push -u origin test
+
+
+---------- PASUL 5: Switch pe branch-ul "test" local ----------
+
+In terminal (in folderul proiectului):
+
+  git fetch origin
+  git checkout test
+
+Verifica ca esti pe branch-ul corect:
+  git branch
+
+Trebuie sa vezi:
+    main
+  * test     ← steluta indica branch-ul curent
+
+
+---------- PASUL 6: Push pe branch-ul "test" ----------
+
+Daca ai creat branch-ul din GitHub (Metoda 1 la Pasul 4):
+
+  git checkout test
+  git push origin test
+
+Daca ai creat branch-ul din Terminal (Metoda 2), codul e deja push-uit.
+
+
+---------- PASUL 7: Verifica ca pipeline-ul ruleaza ----------
+
+1. Mergi pe pagina repository-ului pe GitHub
+2. Click pe tab-ul "Actions"
+3. Ar trebui sa vezi un workflow run in desfasurare sau completat
+4. Click pe el sa vezi detaliile
+5. Toate step-urile trebuie sa fie VERZI (✓):
+   - Checkout code         ✓
+   - Set up JDK 17         ✓
+   - Grant execute perm.   ✓
+   - Run tests             ✓
+   - Generate JaCoCo       ✓
+   - Upload JaCoCo report  ✓
+
+
+---------- PASUL 8 (OPTIONAL): Descarca raportul JaCoCo ----------
+
+1. In pagina workflow run-ului (Actions → click pe run)
+2. La sectiunea "Artifacts", vei vedea "jacoco-report"
+3. Click pe el sa il descarci ca ZIP
+4. Dezarhiveaza si deschide index.html in browser
+5. Vei vedea raportul de code coverage (cat din cod e acoperit de teste)
+
+
+================================================================================
+            CUM TESTEZI LOCAL (OPTIONAL - fara environment test)
+================================================================================
+
+Mac / Linux:
+  ./gradlew test
+
+Windows:
+  gradlew.bat test
+
+NOTA: Testul environment() VA PICA local pentru ca nu ai setat
+variabila MY_SECRET_KEY pe masina ta. E NORMAL si e OK.
+Testul trece doar in CI (pe GitHub Actions) unde secretul e configurat.
+
+Daca vrei sa il testezi si local (optional):
+
+Mac / Linux:
+  MY_SECRET_KEY=ABC ./gradlew test
+
+Windows (PowerShell):
+  $env:MY_SECRET_KEY="ABC"; .\gradlew.bat test
+
+Windows (CMD):
+  set MY_SECRET_KEY=ABC && gradlew.bat test
+
+
+================================================================================
+          CE ARATI PROFEI LA LABORATOR
+================================================================================
+
+1. REPOSITORY-UL PE GITHUB
+   → Arata ca exista codul push-uit
+
+2. TAB-UL "ACTIONS" PE GITHUB
+   → Arata ca pipeline-ul a rulat cu SUCCES (toate verde ✓)
+   → Click pe workflow run sa vezi step-urile
+
+3. GITHUB SECRETS
+   → Settings → Secrets → arata ca MY_SECRET_KEY exista
+   → (valoarea nu se vede, e ascunsa - e normal)
+
+4. FISIERUL CI PIPELINE
+   → Arata .github/workflows/ci.yml
+   → Explica ce face fiecare step
+
+5. FISIERUL Lab7Test.java
+   → Arata ca @Disabled a fost STERS de pe testul environment()
+
+6. BRANCH-UL "test"
+   → Arata ca workflow-ul se triggereaza DOAR pe branch-ul "test"
+   → Daca push-uiesti pe "main", pipeline-ul NU ruleaza
+
+
+================================================================================
+          CUM TRIMITI PROIECTUL UNEI COLEGE
+================================================================================
+
+1. Comprima tot folderul intr-un ZIP
+   - Mac: Click dreapta pe folder → Compress
+   - Windows: Click dreapta → Send to → Compressed (zipped) folder
+
+2. Trimite ZIP-ul prin email, Google Drive, WhatsApp, etc.
+
+3. Colega trebuie sa:
+   a) Dezarhiveze ZIP-ul
+   b) Creeze propriul repository pe GitHub
+   c) Push-uiasca codul pe repository-ul ei
+   d) Configureze GitHub Secret: MY_SECRET_KEY = ABC
+   e) Creeze branch-ul "test"
+   f) Push-uiasca pe branch-ul "test"
+   g) Verifice tab-ul Actions → totul verde ✓
+
+4. Colega trebuie sa aiba:
+   - Git instalat
+   - Cont GitHub
+   - NU trebuie Java local (testele ruleaza pe GitHub!)
+
+
+================================================================================
+          DIFERENTE INTRE MAC SI WINDOWS
+================================================================================
+
+SINGURA diferenta (doar daca testezi LOCAL):
+  Mac:     ./gradlew test
+  Windows: gradlew.bat test
+
+Tot restul e IDENTIC:
+  - Comenzile git             → la fel
+  - GitHub interfata web      → la fel
+  - GitHub Secrets             → la fel
+  - Pipeline-ul CI            → la fel (ruleaza pe ubuntu-latest pe GitHub)
+
+
+================================================================================
+                    STRUCTURA PROIECTULUI
+================================================================================
+
+Lab7/
+├── .github/
+│   └── workflows/
+│       └── ci.yml                      ← Pipeline-ul CI (GitHub Actions)
+├── src/
+│   ├── main/java/com/upb/lab7_wad/
+│   │   └── Lab7WadApplication.java     ← Clasa principala Spring Boot
+│   └── test/java/com/upb/lab7_wad/
+│       ├── Lab7Test.java               ← Testele unitare (MODIFICAT)
+│       └── Lab7WadApplicationTests.java ← Test ca contextul Spring se incarca
+├── build.gradle                        ← Configurare Gradle + JaCoCo
+├── settings.gradle                     ← Numele proiectului
+├── gradlew                             ← Gradle Wrapper (Mac/Linux)
+├── gradlew.bat                         ← Gradle Wrapper (Windows)
+├── INSTRUCTIUNI.txt                    ← Acest fisier
+└── EXPLICATII.txt                      ← Explicatii detaliate linie cu linie
+
+
+================================================================================
+                    TROUBLESHOOTING (probleme frecvente)
+================================================================================
+
+Problema: Pipeline-ul nu ruleaza dupa push
+  → Verifica ca ai push-uit pe branch-ul "test", NU pe "main".
+  → Pipeline-ul e configurat sa ruleze DOAR pe "test".
+  → Verifica: git branch (trebuie sa vezi * test)
+
+Problema: Testul environment() pica in CI
+  → Verifica ca ai configurat GitHub Secret corect:
+    - Name: MY_SECRET_KEY (exact asa, cu underscore)
+    - Value: ABC (exact asa, fara spatii)
+  → Settings → Secrets and variables → Actions → verifica ca exista
+
+Problema: Testul environment() pica LOCAL
+  → E NORMAL! Nu ai setat variabila de mediu pe masina ta.
+  → Testul trece doar in CI. Profesorul stie asta.
+
+Problema: "Permission denied" la ./gradlew
+  → Mac/Linux: chmod +x gradlew
+  → Pipeline-ul are deja acest step inclus.
+
+Problema: Tab-ul "Actions" nu apare pe GitHub
+  → Mergi la Settings → Actions → General → Allow all actions
+  → Sau verifica ca repository-ul nu e fork privat.
+
+Problema: "JAVA_HOME is not set" (local)
+  → Instaleaza Java JDK: https://adoptium.net/
+  → Mac: export JAVA_HOME=$(/usr/libexec/java_home)
+  → Windows: System → Environment Variables → JAVA_HOME
+
+Problema: "Could not resolve org.springframework.boot"
+  → Ai nevoie de internet. Gradle descarca dependentele automat.
+  → Daca esti pe retea restrictionata, incearca pe alta retea.
+
+================================================================================

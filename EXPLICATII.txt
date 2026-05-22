@@ -1,0 +1,691 @@
+================================================================================
+      EXPLICATII DETALIATE - WAD Lab 7 (GitHub Actions CI/CD Pipeline)
+      Fiecare linie, configurare si concept explicat pe intelesul tau
+================================================================================
+
+
+================================================================================
+                  CE AM MODIFICAT / ADAUGAT EU IN PROIECT
+================================================================================
+
+Proiectul a venit cu un template de la profesor care continea:
+  - Lab7WadApplication.java              (clasa principala - NEMODIFICATA)
+  - Lab7WadApplicationTests.java         (test Spring Boot context - NEMODIFICAT)
+  - Lab7Test.java                        (teste unitare - MODIFICAT: am scos @Disabled)
+  - build.gradle                         (configurare Gradle + JaCoCo - NEMODIFICAT)
+  - settings.gradle                      (numele proiectului - NEMODIFICAT)
+  - application.properties               (configurare Spring - NEMODIFICAT)
+
+CE AM ADAUGAT EU (fisiere noi):
+  - .github/workflows/ci.yml            ← Pipeline-ul CI (GitHub Actions)
+
+CE AM MODIFICAT EU:
+  - Lab7Test.java                        ← Am sters @Disabled de pe testul environment()
+
+
+================================================================================
+        EXPLICATII GENERALE (Concepte de baza pt cine nu stie nimic)
+================================================================================
+
+CE E CI/CD?
+  - CI = Continuous Integration. Inseamna ca de fiecare data cand cineva
+    push-uieste cod pe repository, se ruleaza AUTOMAT testele si build-ul.
+    Scopul: sa detectezi buguri imediat, nu dupa 3 saptamani.
+  - CD = Continuous Delivery/Deployment. Dupa ce testele trec, codul se
+    deployeaza automat pe server. NU facem CD in acest lab, doar CI.
+
+CE E GITHUB ACTIONS?
+  - E platforma CI/CD integrata in GitHub. Scrii un fisier YAML care
+    descrie CE sa faca GitHub automat cand push-uiesti cod.
+  - E GRATUIT pentru repository-uri publice (2000 minute/luna pt private).
+  - Alternativele ar fi: Jenkins, GitLab CI, CircleCI, Travis CI.
+
+CE E UN PIPELINE?
+  - Un "pipeline" e o secventa de pasi (steps) care ruleaza automat.
+  - In cazul nostru: checkout cod → instaleaza Java → ruleaza teste →
+    genereaza raport coverage.
+  - Daca un pas pica, pipeline-ul se opreste si esti notificat.
+
+CE E UN WORKFLOW?
+  - In GitHub Actions, un workflow = un fisier YAML care defineste pipeline-ul.
+  - Se pune in .github/workflows/ (folderul TREBUIE sa aiba exact acest nume).
+  - Poti avea mai multe workflow-uri (ex: unul pt teste, altul pt deploy).
+
+CE E UN JOB?
+  - Un job = o unitate de lucru in workflow. Ruleaza pe o masina virtuala.
+  - Un workflow poate avea mai multe job-uri care ruleaza in PARALEL sau
+    secvential. Noi avem un singur job: "build-and-test".
+
+CE E UN STEP?
+  - Un step = o singura actiune dintr-un job (ex: "checkout code", "run tests").
+  - Step-urile ruleaza SECVENTIAL in ordinea in care sunt scrise.
+
+CE E UN RUNNER?
+  - Runner-ul = masina virtuala pe care ruleaza job-ul.
+  - "ubuntu-latest" = o masina virtuala cu Ubuntu Linux, oferita gratuit
+    de GitHub. Exista si "windows-latest" si "macos-latest".
+
+CE E YAML?
+  - YAML = "YAML Ain't Markup Language". E un format de configurare
+    (ca JSON, dar mai usor de citit).
+  - Foloseste INDENTARE (spatii, NU tab-uri!) pentru structura.
+  - ATENTIE: indentarea CONTEAZA! Daca pui un spatiu gresit, nu merge.
+
+CE E JACOCO?
+  - JaCoCo = Java Code Coverage. E un tool care masoara cat din codul tau
+    e "acoperit" (executat) de teste.
+  - Ex: daca ai 100 linii de cod si testele executa 80, ai 80% coverage.
+  - Genereaza un raport HTML pe care il poti vizualiza in browser.
+
+CE E UN GITHUB SECRET?
+  - E o variabila SECRETA stocata in repository-ul GitHub.
+  - Valoarea ei e CRIPTATA si nu apare in loguri sau in cod.
+  - Se foloseste pentru parole, chei API, tokeni, etc.
+  - In pipeline, o accesezi cu ${{ secrets.NUME_SECRET }}.
+
+CE E O VARIABILA DE MEDIU (ENVIRONMENT VARIABLE)?
+  - E o variabila setata la nivel de SISTEM OPERATIV, nu in cod.
+  - In Java o citesti cu System.getenv("NUME_VARIABILA").
+  - Exemplu: MY_SECRET_KEY=ABC → System.getenv("MY_SECRET_KEY") returneaza "ABC".
+  - E utila pentru secrete: nu le pui in cod (sa nu le vada toata lumea pe GitHub),
+    ci le setezi ca variabile de mediu.
+
+
+================================================================================
+    FISIER: .github/workflows/ci.yml (PIPELINE-UL CI - EXPLICAT LINIE CU LINIE)
+================================================================================
+
+NOTA IMPORTANTA: Fisierul TREBUIE sa fie in exact aceasta cale:
+  .github/workflows/ci.yml
+GitHub cauta AUTOMAT in .github/workflows/ dupa fisiere .yml sau .yaml.
+Daca pui fisierul in alta parte, GitHub il ignora complet.
+
+
+--- Linia 1: name: CI Pipeline ---
+
+  name: CI Pipeline
+    → Numele workflow-ului. Apare in tab-ul "Actions" pe GitHub.
+    → Poti pune orice nume vrei (ex: "Build and Test", "Lab 7 CI", etc.).
+    → E doar un label vizual, nu afecteaza functionalitatea.
+
+
+--- Liniile 3-9: on: (TRIGGER-UL) ---
+
+  on:
+    → Defineste CAND se activeaza pipeline-ul. Adica ce eveniment
+      declanseaza rularea automata.
+
+    push:
+      branches:
+        - test
+      → Se activeaza cand cineva PUSH-UIESTE cod pe branch-ul "test".
+      → Daca push-uiesti pe "main", pipeline-ul NU ruleaza!
+      → Asta e CERINTA 4 din lab: "trigger only for specific branches".
+      → Poti adauga mai multe branch-uri:
+          branches:
+            - test
+            - develop
+            - feature/*    ← wildcard, orice branch care incepe cu "feature/"
+
+    pull_request:
+      branches:
+        - test
+      → Se activeaza si cand cineva deschide un PULL REQUEST catre "test".
+      → Pull Request = cerere de a uni (merge) un branch in altul.
+      → E buna practica sa rulezi teste si pe PR-uri, nu doar pe push.
+
+
+--- Liniile 11-13: jobs: (DEFINITIA JOB-ULUI) ---
+
+  jobs:
+    → Sectiunea unde definesti job-urile (unitatile de lucru).
+
+    build-and-test:
+      → Numele job-ului. Poate fi orice (ex: "test", "ci", "build").
+      → Apare in UI-ul GitHub Actions.
+
+      runs-on: ubuntu-latest
+        → Specifica pe CE masina ruleaza job-ul.
+        → "ubuntu-latest" = masina virtuala cu Ubuntu Linux (gratuit).
+        → GitHub ofera si: windows-latest, macos-latest.
+        → Fiecare job ruleaza pe o masina NOUA, curata, de la zero.
+        → Dupa ce job-ul termina, masina e STEARSA (nu ramane nimic).
+
+
+--- Step 1: Checkout code ---
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+          → "uses" = foloseste o ACTIUNE pre-facuta (action) de pe GitHub.
+          → actions/checkout@v4 = actiune oficiala GitHub care descarca
+            codul din repository pe masina virtuala (runner).
+          → @v4 = versiunea 4 a actiunii.
+          → FARA acest step, masina virtuala ar fi GOALA - nu ar avea codul!
+          → E INTOTDEAUNA primul step in orice pipeline.
+
+
+--- Step 2: Set up JDK 17 ---
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          → actions/setup-java@v4 = actiune oficiala care INSTALEAZA Java.
+          → "with:" = parametrii pe care ii dai actiunii.
+          → java-version: '17' = instaleaza Java 17 (versiunea din build.gradle).
+          → distribution: 'temurin' = distributia Java.
+            - Temurin = distributia de la Eclipse Adoptium (fostul AdoptOpenJDK).
+            - Alte optiuni: 'corretto' (Amazon), 'zulu' (Azul), 'oracle'.
+          → FARA acest step, ./gradlew test ar pica cu "java: not found".
+          → Masina virtuala vine cu Java pre-instalat, dar setup-java
+            configureaza EXACT versiunea de care avem nevoie.
+
+
+--- Step 3: Grant execute permission for gradlew ---
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+          → "run:" = ruleaza o comanda SHELL direct (nu o actiune pre-facuta).
+          → "chmod +x gradlew" = seteaza permisiunea de EXECUTIE pe fisierul gradlew.
+          → Pe Linux/Mac, un script trebuie sa aiba permisiunea "executable"
+            ca sa poata fi rulat cu ./script.
+          → Pe Git, permisiunile de fisier pot fi pierdute la clone/checkout.
+          → FARA acest step, ./gradlew test ar pica cu "Permission denied".
+          → Pe Windows acest step nu ar fi necesar (gradlew.bat nu are nevoie).
+
+
+--- Step 4: Run tests ---
+
+      - name: Run tests
+        env:
+          MY_SECRET_KEY: ${{ secrets.MY_SECRET_KEY }}
+        run: ./gradlew test
+
+          → env: = seteaza VARIABILE DE MEDIU pentru acest step.
+          → MY_SECRET_KEY: ${{ secrets.MY_SECRET_KEY }}
+            - Ia valoarea secretului MY_SECRET_KEY din GitHub Secrets
+            - Si o seteaza ca variabila de mediu MY_SECRET_KEY pe runner.
+            - ${{ secrets.NUME }} = sintaxa GitHub Actions pentru a accesa secrete.
+            - In Java: System.getenv("MY_SECRET_KEY") va returna "ABC".
+
+          → ./gradlew test = ruleaza TOATE testele din proiect.
+            - ./gradlew = Gradle Wrapper (versiune de Gradle inclusa in proiect).
+            - "test" = task-ul Gradle care ruleaza testele JUnit.
+            - Gradle gaseste automat testele in src/test/java/.
+            - Ruleaza: Lab7Test (testAddition + environment) si Lab7WadApplicationTests.
+
+          → ACESTA E STEP-UL CHEIE AL LAB-ULUI:
+            - Cerinta 1: ruleaza testele backend ✓
+            - Cerinta 2: paseaza secretul ca variabila de mediu ✓
+
+
+--- Step 5: Generate JaCoCo coverage report ---
+
+      - name: Generate JaCoCo coverage report
+        run: ./gradlew jacocoTestReport
+
+          → jacocoTestReport = task Gradle care genereaza raportul de coverage.
+          → E configurat in build.gradle (liniile 36-44).
+          → Genereaza raportul in build/reports/jacoco/test/html/.
+          → NOTA: In build.gradle, jacocoTestReport depinde de "test":
+              dependsOn test
+            Dar testele au rulat deja la step-ul anterior, deci NU se
+            re-ruleaza. Gradle e destept si stie ca task-ul "test" e deja "up-to-date".
+
+          → ACESTA REZOLVA Cerinta 3: generare raport JaCoCo in pipeline ✓
+
+
+--- Step 6: Upload JaCoCo report ---
+
+      - name: Upload JaCoCo report
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: build/reports/jacoco/test/html/
+
+          → actions/upload-artifact@v4 = actiune care SALVEAZA fisiere din
+            runner si le face disponibile pentru descarcare pe GitHub.
+          → name: jacoco-report = numele artifact-ului (cum apare pe GitHub).
+          → path: build/reports/jacoco/test/html/ = folderul care contine
+            raportul HTML generat de JaCoCo.
+          → FARA acest step, raportul s-ar genera pe runner dar s-ar pierde
+            cand masina virtuala e stearsa (dupa ce job-ul termina).
+          → Cu acest step, poti descarca raportul din tab-ul Actions pe GitHub.
+          → E un BONUS (nu e strict cerut, dar e buna practica).
+
+
+================================================================================
+   FISIER: Lab7Test.java (TESTE UNITARE - EXPLICAT LINIE CU LINIE)
+================================================================================
+
+--- Linia 1: package com.upb.lab7_wad; ---
+
+  package com.upb.lab7_wad;
+    → Declara pachetul (folder-ul logic) in care se afla clasa.
+    → TREBUIE sa corespunda cu structura de foldere:
+      src/test/java/com/upb/lab7_wad/Lab7Test.java
+    → Java cere ca pachetul sa fie identic cu structura de directoare.
+
+
+--- Liniile 3-5: import-uri ---
+
+  import org.junit.jupiter.api.Test;
+    → Importa adnotarea @Test din JUnit 5 (Jupiter).
+    → @Test marcheaza o metoda ca fiind un TEST. JUnit o ruleaza automat.
+
+  import static org.junit.jupiter.api.Assertions.assertEquals;
+    → Import STATIC = importa METODA assertEquals() direct.
+    → Fara "static", ar trebui sa scriem: Assertions.assertEquals(5, result);
+    → Cu "static", scriem direct: assertEquals(5, result);
+    → assertEquals(expected, actual) = verifica ca doua valori sunt EGALE.
+      Daca nu sunt, testul PICA.
+
+
+--- Linia 8: class Lab7Test ---
+
+  class Lab7Test {
+    → Clasa de test. NU are @SpringBootTest (nu incarca tot contextul Spring).
+    → E un test UNITAR simplu (nu are nevoie de Spring, baza de date, etc.).
+    → Conventia: clasa de test se numeste NumeClasa + "Test" la sfarsit.
+    → NU e publica (nu are "public") - in JUnit 5 nu e obligatoriu.
+
+
+--- Liniile 9-13: testAddition() ---
+
+  @Test
+  void testAddition() {
+      int result = 2 + 3;
+      assertEquals(5, result);
+  }
+
+    → @Test = marcheaza metoda ca test. JUnit o ruleaza automat.
+    → void = nu returneaza nimic (testele nu returneaza valori).
+    → int result = 2 + 3; → result = 5.
+    → assertEquals(5, result) → verifica ca result == 5.
+      - Primul parametru (5) = valoarea ASTEPTATA (expected).
+      - Al doilea parametru (result) = valoarea REALA (actual).
+      - Daca 5 == 5 → testul TRECE (verde ✓).
+      - Daca ar fi assertEquals(6, result) → testul PICA (rosu ✗).
+    → Acesta e un test TRIVIAL, doar ca sa demonstreze ca pipeline-ul ruleaza.
+
+
+--- Liniile 15-19: environment() ---
+
+  CE ERA INAINTE (template-ul profei):
+    @Disabled("This test is disabled until MY_SECRET_KEY is added to GitHub secrets")
+    @Test
+    void environment() {
+        assertEquals("ABC", System.getenv("MY_SECRET_KEY"));
+    }
+
+  CE AM MODIFICAT EU:
+    @Test                                    ← AM STERS @Disabled
+    void environment() {
+        assertEquals("ABC", System.getenv("MY_SECRET_KEY"));
+    }
+
+  EXPLICATIE:
+
+    @Disabled(...) → STERSĂ!
+      → @Disabled = adnotare JUnit 5 care DEZACTIVEAZA un test.
+      → Testul exista in cod dar NU se ruleaza. JUnit il ignora complet.
+      → Profesorul l-a pus @Disabled ca sa nu pice cand nu ai setat inca secretul.
+      → NOI L-AM STERS pentru ca am configurat secretul in GitHub Secrets (Pasul 3).
+
+    System.getenv("MY_SECRET_KEY")
+      → System.getenv() = metoda Java care citeste o VARIABILA DE MEDIU.
+      → Returneaza valoarea variabilei, sau NULL daca nu exista.
+      → In CI: returneaza "ABC" (setat din GitHub Secrets prin pipeline).
+      → Local: returneaza NULL (nu ai setat variabila pe masina ta).
+
+    assertEquals("ABC", System.getenv("MY_SECRET_KEY"))
+      → Verifica ca MY_SECRET_KEY == "ABC".
+      → In CI: "ABC" == "ABC" → TRECE ✓
+      → Local: "ABC" == null → PICA ✗ (e normal si OK!)
+
+    DE CE PICA LOCAL SI E OK?
+      → Cerinta spune explicit: "It's fine if the test fails on your local machine
+        since you did not set the environment variable."
+      → Scopul testului e sa demonstreze ca secretele GitHub ajung corect
+        in pipeline. NU trebuie sa mearga local.
+
+
+================================================================================
+   FISIER: Lab7WadApplicationTests.java (TEST CONTEXT SPRING)
+================================================================================
+
+  @SpringBootTest
+  class Lab7WadApplicationTests {
+      @Test
+      void contextLoads() {
+      }
+  }
+
+    → @SpringBootTest = adnotare care PORNESTE tot contextul Spring Boot.
+      Incarca toate bean-urile, configurarile, repository-urile, etc.
+    → contextLoads() = test GOL. Doar verifica ca aplicatia Spring Boot
+      PORNESTE fara erori. Daca e vreo configurare gresita, aici pica.
+    → E un test standard care vine cu orice proiect Spring Boot generat
+      de Spring Initializr.
+    → NU am modificat acest fisier.
+
+
+================================================================================
+   FISIER: Lab7WadApplication.java (CLASA PRINCIPALA - NEMODIFICATA)
+================================================================================
+
+  @SpringBootApplication
+  public class Lab7WadApplication {
+      public static void main(String[] args) {
+          SpringApplication.run(Lab7WadApplication.class, args);
+      }
+  }
+
+    → @SpringBootApplication = combina 3 adnotari:
+      - @Configuration: clasa contine configurari Spring
+      - @EnableAutoConfiguration: Spring configureaza automat totul
+      - @ComponentScan: Spring cauta alte clase in acest pachet si sub-pachete
+
+    → main() = punctul de intrare al aplicatiei Java.
+    → SpringApplication.run() = porneste aplicatia Spring Boot.
+    → NU am modificat acest fisier. E template-ul standard.
+
+
+================================================================================
+   FISIER: build.gradle (CONFIGURARE GRADLE + JACOCO - NEMODIFICAT)
+================================================================================
+
+--- Liniile 1-6: plugins ---
+
+  plugins {
+      id 'java'
+      id 'jacoco'
+      id 'org.springframework.boot' version '4.0.5'
+      id 'io.spring.dependency-management' version '1.1.7'
+  }
+
+    → plugins {} = sectiunea unde adaugi PLUGIN-URI Gradle.
+
+    → id 'java'
+      - Plugin-ul Java. Adauga task-uri: compileJava, test, jar, etc.
+      - FARA el, Gradle nu stie sa compileze Java.
+
+    → id 'jacoco'
+      - Plugin-ul JaCoCo (Java Code Coverage).
+      - Adauga task-ul jacocoTestReport care genereaza raportul de coverage.
+      - ACESTA E DEJA CONFIGURAT de profesor. Nu am adaugat eu nimic.
+
+    → id 'org.springframework.boot' version '4.0.5'
+      - Plugin-ul Spring Boot. Adauga task-uri: bootRun, bootJar.
+      - bootRun = ruleaza aplicatia Spring Boot.
+      - Versiunea 4.0.5 = versiunea Spring Boot folosita.
+
+    → id 'io.spring.dependency-management' version '1.1.7'
+      - Gestioneaza AUTOMAT versiunile dependentelor Spring.
+      - Nu trebuie sa specifici versiunile pentru spring-boot-starter-*,
+        le pune automat pe cele compatibile cu Spring Boot 4.0.5.
+
+
+--- Liniile 8-15: group, version, java ---
+
+  group = 'com.upb'
+    → Group ID = identificatorul organizatiei (Universitatea Politehnica Bucuresti).
+
+  version = '0.0.1-SNAPSHOT'
+    → Versiunea proiectului. SNAPSHOT = versiune in dezvoltare (nu e finala).
+
+  java {
+      toolchain {
+          languageVersion = JavaLanguageVersion.of(17)
+      }
+  }
+    → Specifica ca proiectul foloseste Java 17.
+    → Gradle poate descarca automat JDK-ul daca nu il ai instalat.
+
+
+--- Liniile 17-25: repositories si dependencies ---
+
+  repositories {
+      mavenCentral()
+  }
+    → De unde descarca Gradle librariile (dependentele).
+    → Maven Central = cel mai mare repository de librarii Java.
+
+  dependencies {
+      implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+      testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+      testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+  }
+
+    → implementation = dependenta pentru codul PRINCIPAL (src/main).
+    → spring-boot-starter-webmvc = starter care include Spring MVC (web framework).
+
+    → testImplementation = dependenta DOAR pentru teste (src/test).
+    → spring-boot-starter-webmvc-test = include MockMvc si alte utilitare de test.
+
+    → testRuntimeOnly = dependenta necesara DOAR la RULAREA testelor.
+    → junit-platform-launcher = lanseaza testele JUnit 5.
+
+
+--- Liniile 27-29: jacoco ---
+
+  jacoco {
+      toolVersion = "0.8.12"
+  }
+    → Configureaza versiunea JaCoCo folosita.
+    → 0.8.12 = cea mai recenta versiune stabila.
+
+
+--- Liniile 31-34: tasks.named('test') ---
+
+  tasks.named('test') {
+      useJUnitPlatform()
+      finalizedBy jacocoTestReport
+  }
+
+    → tasks.named('test') = configureaza task-ul "test" al Gradle.
+
+    → useJUnitPlatform() = spune Gradle sa foloseasca JUnit 5 (Jupiter)
+      pentru a rula testele. Fara aceasta linie, Gradle ar folosi JUnit 4.
+
+    → finalizedBy jacocoTestReport = DUPA ce testele termina, ruleaza
+      AUTOMAT task-ul jacocoTestReport.
+      - "finalizedBy" = ruleaza DUPA task-ul curent, INDIFERENT daca
+        task-ul curent a reusit sau a picat.
+      - Deci raportul de coverage se genereaza si daca testele pica!
+      - NOTA: Asta inseamna ca in pipeline, step-ul "Run tests" deja
+        triggereaza jacocoTestReport. Step-ul separat "Generate JaCoCo"
+        e redundant dar explicit (mai clar in pipeline).
+
+
+--- Liniile 36-44: jacocoTestReport ---
+
+  jacocoTestReport {
+      dependsOn test
+
+      reports {
+          html.required = true
+          xml.required = true
+          csv.required = false
+      }
+  }
+
+    → jacocoTestReport = task-ul care genereaza raportul de coverage.
+
+    → dependsOn test = INAINTE sa genereze raportul, trebuie sa ruleze testele.
+      Daca testele nu au rulat inca, le ruleaza. Daca au rulat deja, nu le
+      re-ruleaza (Gradle e destept - "up-to-date" check).
+
+    → reports {} = configureaza CE FORMATE de raport sa genereze:
+      - html.required = true → genereaza raport HTML (vizual, deschizi in browser)
+        → Se pune in: build/reports/jacoco/test/html/index.html
+      - xml.required = true → genereaza raport XML (pt integrari cu alte tool-uri)
+        → Se pune in: build/reports/jacoco/test/jacocoTestReport.xml
+      - csv.required = false → NU genereaza raport CSV (nu avem nevoie)
+
+
+================================================================================
+   FISIER: settings.gradle (NUMELE PROIECTULUI)
+================================================================================
+
+  rootProject.name = 'lab7-wad'
+    → Seteaza numele proiectului Gradle.
+    → Apare in output-ul Gradle si in numele artifact-ului generat.
+    → E o singura linie, nu trebuie modificat nimic.
+
+
+================================================================================
+   FISIER: application.properties (CONFIGURARE SPRING)
+================================================================================
+
+  spring.application.name=lab7-wad
+    → Numele aplicatiei Spring Boot. Apare in loguri.
+    → Nu am adaugat nimic. Lab-ul 7 nu are baza de date sau configurari extra.
+
+
+================================================================================
+         FLUXUL COMPLET AL PIPELINE-ULUI (CE SE INTAMPLA CAND PUSH-UIESTI)
+================================================================================
+
+1. Tu faci "git push origin test" pe branch-ul "test"
+                    ↓
+2. GitHub detecteaza push-ul si verifica .github/workflows/ci.yml
+                    ↓
+3. Vede ca push-ul e pe branch-ul "test" → TRIGGEREAZA workflow-ul
+                    ↓
+4. GitHub CREEAZA o masina virtuala noua cu Ubuntu Linux
+                    ↓
+5. Step 1: CHECKOUT - Descarca codul din repository pe masina
+                    ↓
+6. Step 2: SETUP JAVA - Instaleaza Java 17 (Temurin) pe masina
+                    ↓
+7. Step 3: CHMOD - Seteaza permisiunea de executie pe gradlew
+                    ↓
+8. Step 4: RUN TESTS - Seteaza MY_SECRET_KEY=ABC (din Secrets) si
+           ruleaza ./gradlew test:
+           - Gradle descarca dependentele (prima data dureaza ~1-2 min)
+           - Compileaza codul Java
+           - Ruleaza Lab7Test.testAddition()     → 2+3=5 ✓
+           - Ruleaza Lab7Test.environment()      → "ABC"=="ABC" ✓
+           - Ruleaza Lab7WadApplicationTests.contextLoads() → ✓
+                    ↓
+9. Step 5: JACOCO - Ruleaza ./gradlew jacocoTestReport:
+           - Analizeaza ce linii de cod au fost executate de teste
+           - Genereaza raportul HTML in build/reports/jacoco/test/html/
+                    ↓
+10. Step 6: UPLOAD - Salveaza raportul JaCoCo ca artifact pe GitHub
+                    ↓
+11. GitHub STERGE masina virtuala (cleanup)
+                    ↓
+12. Tab-ul Actions arata VERDE daca totul a trecut ✓
+    sau ROSU daca ceva a picat ✗
+
+
+================================================================================
+         CE SE INTAMPLA DACA PUSH-UIESTI PE "main"?
+================================================================================
+
+NIMIC! Pipeline-ul NU se activeaza.
+
+De ce? Pentru ca in ci.yml am configurat:
+  on:
+    push:
+      branches:
+        - test       ← DOAR branch-ul "test"
+
+Daca vrei sa se activeze si pe main, adaugi:
+  on:
+    push:
+      branches:
+        - test
+        - main       ← adaugat
+
+Dar CERINTA 4 spune sa fie doar pe un branch specific, deci il lasam
+doar pe "test".
+
+
+================================================================================
+    INTREBARI PE CARE LE-AR PUTEA PUNE PROFA (SI RASPUNSURI)
+================================================================================
+
+Q: Ce e CI si de ce e important?
+A: CI (Continuous Integration) inseamna ca de fiecare data cand push-uiesti
+   cod, se ruleaza automat testele. E important pentru ca detecteaza buguri
+   imediat, nu dupa saptamani. Asigura ca nimeni nu "strica" codul celorlalti.
+
+Q: Ce e un GitHub Actions workflow?
+A: E un fisier YAML in .github/workflows/ care defineste o secventa de pasi
+   (steps) pe care GitHub ii ruleaza automat cand se intampla un eveniment
+   (push, pull request, etc.).
+
+Q: Ce e un runner si ce inseamna "ubuntu-latest"?
+A: Runner-ul e masina virtuala pe care ruleaza pipeline-ul. "ubuntu-latest"
+   inseamna o masina cu Ubuntu Linux, oferita gratuit de GitHub. Se creeaza
+   la inceputul job-ului si se sterge la final.
+
+Q: Cum ajunge secretul MY_SECRET_KEY in test?
+A: Secretul e stocat criptat in GitHub Secrets. In ci.yml, la step-ul "Run tests",
+   il setam ca variabila de mediu: env: MY_SECRET_KEY: ${{ secrets.MY_SECRET_KEY }}.
+   In Java, System.getenv("MY_SECRET_KEY") il citeste.
+
+Q: De ce ai sters @Disabled de pe testul environment()?
+A: @Disabled dezactiveaza testul. Profesorul l-a pus acolo ca placeholder,
+   asteptand sa configurez secretul. Dupa ce am configurat MY_SECRET_KEY
+   in GitHub Secrets, am sters @Disabled ca testul sa ruleze in CI.
+
+Q: De ce testul environment() pica local dar trece in CI?
+A: Local nu am setat variabila de mediu MY_SECRET_KEY, deci
+   System.getenv("MY_SECRET_KEY") returneaza null. In CI, pipeline-ul
+   seteaza MY_SECRET_KEY=ABC din GitHub Secrets.
+
+Q: Ce e JaCoCo si ce arata raportul?
+A: JaCoCo (Java Code Coverage) masoara cat din codul sursa e executat de teste.
+   Raportul arata procentul de coverage pe pachete, clase si metode.
+   Verde = cod acoperit de teste, rosu = cod neacoperit.
+
+Q: Ce face "finalizedBy jacocoTestReport" in build.gradle?
+A: Spune lui Gradle ca dupa task-ul "test", sa ruleze automat
+   jacocoTestReport. "finalizedBy" = ruleaza DUPA, indiferent daca
+   testele au trecut sau au picat.
+
+Q: De ce ai ales branch-ul "test" si nu "main"?
+A: Cerinta 4 specifica sa trigger-uim pipeline-ul "only when pushing on a
+   specific branch (for example, test)". Am ales "test" ca exemplu.
+   In practica, se poate folosi orice nume de branch.
+
+Q: Ce face actions/checkout@v4?
+A: Descarca codul din repository pe masina virtuala (runner). Fara acest
+   step, runner-ul ar fi gol - n-ar avea niciun fisier din proiect.
+
+Q: Ce face actions/setup-java@v4?
+A: Instaleaza si configureaza Java pe runner. Fara el, comanda ./gradlew
+   ar pica cu "java: not found" sau ar folosi o versiune gresita de Java.
+
+Q: Ce face actions/upload-artifact@v4?
+A: Salveaza fisiere din runner ca "artifact" pe GitHub. Fara el, raportul
+   JaCoCo s-ar pierde cand runner-ul e sters. Cu el, putem descarca
+   raportul din tab-ul Actions.
+
+Q: Ce diferenta e intre "uses" si "run" intr-un step?
+A: "uses" = foloseste o actiune pre-facuta (din GitHub Marketplace).
+   "run" = ruleaza o comanda shell direct. Exemplu:
+   - uses: actions/checkout@v4    → actiune pre-facuta
+   - run: ./gradlew test          → comanda shell
+
+Q: Se poate rula pipeline-ul pe Windows in loc de Ubuntu?
+A: Da, schimbi "runs-on: ubuntu-latest" cu "runs-on: windows-latest".
+   Dar Ubuntu e mai rapid, mai ieftin (mai putine minute consumate)
+   si Gradle functioneaza la fel pe ambele.
+
+Q: Ce se intampla daca un step pica?
+A: Pipeline-ul se OPRESTE si job-ul e marcat ca FAILED (rosu).
+   Step-urile urmatoare NU se mai executa (cu exceptii configurabile).
+   Primesti notificare pe email (daca e activata).
+
+Q: Cum verific ca pipeline-ul a rulat corect?
+A: Pe GitHub → tab-ul "Actions" → click pe ultimul workflow run →
+   toate step-urile trebuie sa fie VERZI (✓). Daca unul e rosu,
+   click pe el sa vezi logurile de eroare.
+
+================================================================================
